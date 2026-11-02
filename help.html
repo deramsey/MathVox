@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quick-start guide | MathVox</title>
+    <script src="./resources/brand.js"></script>
     <link rel="stylesheet" href="./resources/style.css" type="text/css"/>
     <link rel="manifest" href="./resources/manifest.json" />
     <link rel="icon" type="image/png" href="./resources/icons/198.png" />
@@ -13,8 +14,10 @@
     <header class="site-header">
         <div class="header-inner">
             <a href="./" class="brand"><img src="./resources/MathVox_logo.png" alt="MathVox home" id="logo"/></a>
+            <script>if (window.__mathVoxBrand) { var b = window.__mathVoxBrand, l = document.getElementById('logo'); l.src = b.logoSrc; l.alt = b.logoAlt; }</script>
             <nav class="site-nav" aria-label="Main">
                 <a href="./">Convert</a>
+                <a href="./whole-page.html">Whole page</a>
                 <a href="./help.html" aria-current="page">Quick-start guide</a>
                 <a href="./privacy.html">Privacy</a>
             </nav>
@@ -69,6 +72,20 @@
             <h2>Drawing by hand</h2>
             <p>Select the <strong>Draw</strong> tab under the equation box and write with a mouse, pen or finger. When you pause, MathVox shows what it read. Check it, then select <strong>Insert into Equation</strong>; it goes in where your cursor is in the equation field, so you can draw a long equation in parts. Recognition is good but not perfect, especially with look-alike characters (1, l and I; x and X), so fix anything it got wrong in the equation field. The first time, the recognition model takes a moment to download (about 17 MB).</p>
 
+            <h2 id="whole-page">Converting a whole page</h2>
+            <p>Have a page full of equations? Use <a href="./whole-page.html">Whole page</a> in the menu.</p>
+            <ol>
+                <li>In Canvas, edit the page, select the <strong>&lt;/&gt;</strong> (HTML editor) button, select all and copy. Paste it into MathVox and select <strong>Find equations</strong>. Plain text with LaTeX between <code>$...$</code>, <code>\(...\)</code>, <code>\[...\]</code> or <code>$$...$$</code> works too.</li>
+                <li>Check each equation: how it reads, any meanings to choose, and any that didn&rsquo;t convert. Each one is labeled with where it came from. Where MathVox knows the LaTeX, you can fix the equation right there.</li>
+                <li>Select <strong>Copy fixed page</strong>, paste it back into Canvas&rsquo;s HTML editor, and check the page before saving. Everything except the equations stays exactly as it was; equations that couldn&rsquo;t be converted are left as they were.</li>
+            </ol>
+            <p>What MathVox does with each kind of equation it finds:</p>
+            <ul>
+                <li><strong>Canvas equation images and LaTeX:</strong> converted to MathML, which screen readers read as math.</li>
+                <li><strong>MathType images</strong> (from the MathType plugin): the MathML stored inside the image is checked, fixed if needed, and put on the page in place of the image.</li>
+                <li><strong>MathML already on the page:</strong> checked for spots screen readers would misread, such as absolute value bars or function names read as letters. If it&rsquo;s fine, it&rsquo;s labeled <strong>Already accessible</strong> and left exactly as it was. If something needed fixing, the check says what was fixed.</li>
+            </ul>
+
             <h2>Handy to know</h2>
             <ul>
                 <li><strong>Keyboard:</strong> everything works from the keyboard. Open <strong>All keyboard shortcuts</strong> on the Type tab for the full list, such as showing the on-screen math keyboard.</li>
@@ -87,6 +104,7 @@
                 <a href="https://github.com/deramsey/MathVox">Source code (AGPL-3.0)</a>
             </nav>
             <p class="footer-note">Everything runs in your browser. Nothing is uploaded.</p>
+            <script>if (window.__mathVoxBrand) document.currentScript.previousElementSibling.textContent = window.__mathVoxBrand.footerNote;</script>
         </div>
     </footer>
     <script type="module" src="./resources/page.js"></script>

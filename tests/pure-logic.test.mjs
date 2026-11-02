@@ -41,6 +41,15 @@ import {
     markFunctionNamesForWord,
     wrapWordMathml,
     preprocessInk,
+    findPageEquations,
+    replacePageEquations,
+    canvasEquationLatex,
+    decodeBasicEntities,
+    wrapPageMathml,
+    decodeWirisMathml,
+    mathTypeImageMathml,
+    mathmlTexAnnotation,
+    joinSpelledFunctionNames,
     scaleSvgLength,
     svgLayoutFor,
     SVG_COLOR_SCHEMES,
@@ -1035,4 +1044,94 @@ test('SVG color schemes all reach 7:1 contrast', () => {
         const [a, b] = [lum(s.ink), lum(s.background)].sort((x, y) => y - x);
         assert.ok((a + 0.05) / (b + 0.05) >= 7, `${key} is under 7:1`);
     }
+});
+
+// --- Whole-page conversion ------------------------------------------------------
+
+test('findPageEquations: Canvas equation images (all three ways the LaTeX is stored)', () => {
+    const html = '<p><img class="equation_image" title="x^2" src="/equation_images/x%255E2?scale=1" alt="LaTeX: x^2" data-equation-content="x^2 + 1" /></p>'
+        + '<p><img src="https://school.instructure.com/equation_images/%255Cfrac%257B1%257D%257B2%257D"></p>'
+        + '<p><img class="equation_image" src="/x.png" alt="LaTeX: y &gt; 0"></p>'
+        + '<p><img src="photo.png" alt="a photo"></p>';
+    const eqs = findPageEquations(html);
+    assert.deepEqual(eqs.map((e) => [e.source, e.latex]), [
+        ['canvas-image', 'x^2 + 1'],
+        ['canvas-image', '\\frac{1}{2}'],
+        ['canvas-image', 'y > 0']
+    ]);
+    assert.equal(html.slice(eqs[0].start, eqs[0].end), eqs[0].original);
+});
+
+test('findPageEquations: LaTeX delimiters, display vs inline, and what is skipped', () => {
+    const html = '<p>Roots: $x=\\frac{-b}{2a}$, costs $5 and $10.</p>'
+        + '<p>\\[ \\int_0^1 f \\]</p><p>$$a^2$$ and \\(a &lt; b\\)</p>'
+        + '<pre>$not$</pre><code>\\(no\\)</code><math><mi>$no$</mi></math><p title="$no$">ok</p>';
+    const eqs = findPageEquations(html).filter((e) => e.source === 'latex');
+    assert.deepEqual(eqs.map((e) => [e.latex, e.display]), [
+        ['x=\\frac{-b}{2a}', false],
+        ['\\int_0^1 f', true],
+        ['a^2', true],
+        ['a < b', false]
+    ]);
+});
+
+test('replacePageEquations keeps everything between equations byte for byte', () => {
+    const html = '<p class="x">A $a$ B <img class="equation_image" data-equation-content="b"> C</p>';
+    const eqs = findPageEquations(html);
+    const out = replacePageEquations(html, eqs.map((e, i) => ({ start: e.start, end: e.end, text: `[${i}]` })));
+    assert.equal(out, '<p class="x">A [0] B [1] C</p>');
+});
+
+test('wrapPageMathml: inline or block, LaTeX escaped in the annotation', () => {
+    assert.equal(wrapPageMathml('<mi>x</mi>', 'x<1', false),
+        '<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>x</mi><annotation encoding="application/x-tex">x&lt;1</annotation></semantics></math>');
+    assert.match(wrapPageMathml('<mi>x</mi>', 'x', true), /display="block"/);
+    assert.equal(decodeBasicEntities('a &lt; b &amp;&#x3B1;&#946;&nbsp;'), 'a < b &\u03b1\u03b2\u00a0');
+    assert.equal(canvasEquationLatex('<img src="a.png">'), '');
+});
+
+test('decodeWirisMathml and mathTypeImageMathml read MathType images', () => {
+    const safe = '«math xmlns=¨http://www.w3.org/1998/Math/MathML¨»«mi»x«/mi»«mo»§lt;«/mo»«/math»';
+    assert.equal(decodeWirisMathml(safe), '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>&lt;</mo></math>');
+    const img = `<img class="Wirisformula" src="x.png" data-mathml="${safe}" alt="x less than">`;
+    assert.match(mathTypeImageMathml(img), /^<math xmlns=/);
+    assert.equal(mathTypeImageMathml('<img class="Wirisformula" src="x.png">'), '');
+    assert.equal(mathTypeImageMathml('<img src="x.png" alt="cat">'), '');
+    assert.equal(mathTypeImageMathml('<img data-mathml="not math">'), '');
+});
+
+test('mathmlTexAnnotation pulls LaTeX out of an annotation', () => {
+    assert.equal(mathmlTexAnnotation('<math><semantics><mi>x</mi><annotation encoding="application/x-tex">x &lt; 1</annotation></semantics></math>'), 'x < 1');
+    assert.equal(mathmlTexAnnotation('<math><mi>x</mi></math>'), '');
+});
+
+test('findPageEquations finds existing MathML and MathType images', () => {
+    const math = '<math display="block"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>';
+    const wiris = '<img class="Wirisformula" data-mathml="«math»«mn»2«/mn»«/math»">';
+    const html = `<p>A ${math} B ${wiris} C <math><mi>z</mi></math></p>`;
+    const eqs = findPageEquations(html);
+    assert.deepEqual(eqs.map((e) => e.source), ['mathml', 'mathtype-image', 'mathml']);
+    assert.equal(html.slice(eqs[0].start, eqs[0].end), math);
+    assert.equal(eqs[0].display, true);
+    assert.equal(eqs[0].latex, 'y');
+    assert.equal(eqs[1].mathml, '<math><mn>2</mn></math>');
+    assert.equal(eqs[2].display, false);
+    assert.equal(eqs[2].latex, '');
+});
+
+test('joinSpelledFunctionNames joins s i n into one function name', () => {
+    const run = (xml) => {
+        const doc = new DOMParser().parseFromString(xml, 'application/xml');
+        const n = joinSpelledFunctionNames(doc.documentElement);
+        return [n, new XMLSerializer().serializeToString(doc)];
+    };
+    assert.deepEqual(run('<math><mi>s</mi><mi>i</mi><mi>n</mi><mi>x</mi></math>'),
+        [1, '<math><mi>sin</mi><mo>⁡</mo><mi>x</mi></math>']);
+    assert.deepEqual(run('<math><mi>s</mi><mi>i</mi><mi>n</mi><mi>h</mi><mo>(</mo><mi>x</mi><mo>)</mo></math>'),
+        [1, '<math><mi>sinh</mi><mo>⁡</mo><mo>(</mo><mi>x</mi><mo>)</mo></math>']);
+    assert.deepEqual(run('<math><mi>l</mi><mi>n</mi><mo>=</mo><mn>2</mn></math>'),
+        [1, '<math><mi>ln</mi><mo>=</mo><mn>2</mn></math>']);
+    // Part of a longer run of letters, or already one name: left alone.
+    assert.equal(run('<math><mi>a</mi><mi>s</mi><mi>i</mi><mi>n</mi></math>')[0], 0);
+    assert.equal(run('<math><mi>sin</mi><mi>x</mi></math>')[0], 0);
 });

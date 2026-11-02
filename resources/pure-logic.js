@@ -1177,6 +1177,51 @@ export function cleanUpMathLiveMathml(root, placeholders) {
     return changed;
 }
 
+// MathML written by hand or exported by some tools spells function names
+// one letter at a time: <mi>s</mi><mi>i</mi><mi>n</mi><mi>x</mi>, which
+// screen readers read as "s i n x". Join a run of single letters that is
+// exactly a function name into one <mi> and add the invisible function
+// application marker before its argument. MathLive never writes this, so
+// it is used only when checking MathML from other tools. Returns the
+// number of names joined.
+const SPELLED_FUNCTION_NAMES = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh',
+    'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'exp', 'det', 'gcd', 'ln'];
+
+function isSingleLetterMi(n) {
+    return nameOf(n) === 'mi' && /^[A-Za-z]$/.test(textOf(n)) && !n.getAttribute('mathvariant');
+}
+
+export function joinSpelledFunctionNames(root) {
+    if (!root) return 0;
+    let changed = 0;
+    const parents = [];
+    (function collect(n) {
+        parents.push(n);
+        elementChildren(n).forEach(collect);
+    })(root);
+    for (const parent of parents) {
+        let kids = elementChildren(parent);
+        for (let i = 0; i < kids.length; i++) {
+            if (!isSingleLetterMi(kids[i]) || (i > 0 && isSingleLetterMi(kids[i - 1]))) continue;
+            let run = '';
+            for (let j = i; j < kids.length && isSingleLetterMi(kids[j]) && run.length < 6; j++) run += textOf(kids[j]);
+            const name = SPELLED_FUNCTION_NAMES.find((f) => run.startsWith(f));
+            if (!name) continue;
+            const letters = kids.slice(i, i + name.length);
+            letters[0].textContent = name;
+            letters.slice(1).forEach((l) => parent.removeChild(l));
+            const next = elementChildren(parent)[i + 1];
+            const isOperator = next && nameOf(next) === 'mo' && textOf(next) !== '(' && textOf(next) !== '[';
+            if (next && !isOperator) {
+                parent.insertBefore(makeMo(parent.ownerDocument, parent.namespaceURI || null, FUNCTION_APPLICATION), next);
+            }
+            changed++;
+            kids = elementChildren(parent);
+        }
+    }
+    return changed;
+}
+
 function containsBracket(nodes) {
     const BRACKETS = new Set(['(', ')', '[', ']', '{', '}']);
     const check = (n) => (nameOf(n) === 'mo' && BRACKETS.has(textOf(n))) || elementChildren(n).some(check);
@@ -1840,4 +1885,205 @@ export function svgLayoutFor(attrs, { scale = 1, pad = 0 } = {}) {
         verticalAlign = `${+((parseFloat(va[1]) - pad * exPerUnit) * scale).toFixed(3)}ex`;
     }
     return { viewBox, width, height, verticalAlign, background: { x: x - pad, y: y - pad, width: w + 2 * pad, height: h + 2 * pad } };
+}
+
+// --- Whole-page conversion -----------------------------------------------------
+//
+// Finds the equations in a pasted page (a Canvas page's HTML, or plain text
+// with LaTeX in it) so each can be converted, checked and swapped for MathML,
+// leaving the rest of the page exactly as it was. Four kinds are found:
+//   - MathML already in the page (<math>...</math>), from MathType, Equatio,
+//     Canvas or anything else: source 'mathml', checked and fixed in place.
+//   - MathType (Wiris) images: <img class="Wirisformula" data-mathml="...">,
+//     whose MathML is stored with Wiris's "safe XML" characters (see
+//     decodeWirisMathml): source 'mathtype-image'.
+//   - Canvas equation images: <img class="equation_image" ...>, whose LaTeX
+//     is in data-equation-content (newer pages), or URL-encoded in the src
+//     after /equation_images/, or in the alt text (older pages).
+//   - LaTeX in the text between delimiters: \[...\] and $$...$$ (display),
+//     \(...\) and $...$ (inline). Only text outside tags is searched, and
+//     never inside <math>, <code>, <pre>, <script>, <style>, <textarea>,
+//     <kbd> or <samp>, so existing MathML and code samples are left alone.
+//     "$...$" follows Pandoc's rule (no space just inside either dollar, and
+//     no digit right after the closing one), so "$5 and $10" isn't math.
+
+const PAGE_SKIP_TAGS = new Set(['math', 'code', 'pre', 'script', 'style', 'textarea', 'kbd', 'samp']);
+
+const BASIC_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+// Enough HTML entity decoding for LaTeX taken out of a page: the basic named
+// entities plus numeric ones. (Text and attributes from Canvas use these.)
+export function decodeBasicEntities(text) {
+    return String(text).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
+        if (code[0] === '#') {
+            const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+            return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+        }
+        const named = BASIC_ENTITIES[code.toLowerCase()];
+        return named === undefined ? m : named;
+    });
+}
+
+function tagAttributes(tag) {
+    const attrs = {};
+    const re = /([^\s"'<>\/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+    let m;
+    while ((m = re.exec(tag))) {
+        attrs[m[1].toLowerCase()] = decodeBasicEntities(m[2] ?? m[3] ?? m[4] ?? '');
+    }
+    return attrs;
+}
+
+// MathType's Canvas plugin stores each formula's MathML in data-mathml with
+// these stand-ins so it survives HTML editors: « < , » > , ¨ " , § & , ` '.
+// (Older versions wrote plain, entity-escaped MathML; that decodes as is.)
+export function decodeWirisMathml(value) {
+    const map = { '\u00ab': '<', '\u00bb': '>', '\u00a8': '"', '\u00a7': '&', '`': "'" };
+    return String(value || '').replace(/[\u00ab\u00bb\u00a8\u00a7`]/g, (c) => map[c]).trim();
+}
+
+// The MathML stored in a MathType image tag, or '' if the tag isn't one.
+export function mathTypeImageMathml(imgTag) {
+    const a = tagAttributes(imgTag);
+    const isWiris = /(^|\s)Wirisformula(\s|$)/i.test(a.class || '') || 'data-mathml' in a;
+    if (!isWiris || !a['data-mathml']) return '';
+    const mathml = decodeWirisMathml(a['data-mathml']);
+    return /^<math[\s>]/i.test(mathml) ? mathml : '';
+}
+
+// The LaTeX kept in a MathML <annotation encoding="application/x-tex">, if any.
+export function mathmlTexAnnotation(mathml) {
+    const m = /<annotation\b[^>]*encoding\s*=\s*["']application\/x-(?:la)?tex["'][^>]*>([\s\S]*?)<\/annotation>/i.exec(mathml || '');
+    return m ? decodeBasicEntities(m[1]).trim() : '';
+}
+
+// The LaTeX behind a Canvas equation image, or '' if the tag isn't one.
+export function canvasEquationLatex(imgTag) {
+    const a = tagAttributes(imgTag);
+    const isEquation = /(^|\s)equation_image(\s|$)/.test(a.class || '')
+        || 'data-equation-content' in a
+        || /\/equation_images\//.test(a.src || '');
+    if (!isEquation) return '';
+    if (a['data-equation-content']) return a['data-equation-content'].trim();
+    const fromSrc = /\/equation_images\/([^?#"]+)/.exec(a.src || '');
+    if (fromSrc) {
+        let latex = fromSrc[1];
+        // Canvas double-encodes these URLs; decode until it stops changing.
+        for (let i = 0; i < 3; i++) {
+            try {
+                const next = decodeURIComponent(latex);
+                if (next === latex) break;
+                latex = next;
+            } catch (err) {
+                break;
+            }
+        }
+        if (latex.trim()) return latex.trim();
+    }
+    return (a.alt || '').replace(/^\s*LaTeX:\s*/i, '').trim();
+}
+
+const PAGE_DELIMITERS = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?=[^\s$])((?:\\\$|[^$\n])+?)(?<=[^\s\\])\$(?![\d$])/g;
+
+// Returns the equations in page order:
+// { start, end, original, latex, mathml, display,
+//   source: 'canvas-image' | 'latex' | 'mathml' | 'mathtype-image' }
+// where start/end index into `html`; display is true for \[ \], $$ $$ and
+// <math display="block">; mathml is set for the two MathML sources (latex
+// then holds any LaTeX annotation, or '').
+export function findPageEquations(html) {
+    const found = [];
+    const tokens = /<!--[\s\S]*?-->|<\/?([a-zA-Z][\w:-]*)\b[^>]*>/g;
+    let skipDepth = 0;
+    let skipTag = '';
+    let mathStart = -1;
+    let mathOpen = '';
+    let last = 0;
+    const scanText = (from, to) => {
+        if (skipDepth || to <= from) return;
+        const text = html.slice(from, to);
+        PAGE_DELIMITERS.lastIndex = 0;
+        let m;
+        while ((m = PAGE_DELIMITERS.exec(text))) {
+            const raw = m[1] ?? m[2] ?? m[3] ?? m[4];
+            const latex = decodeBasicEntities(raw).replace(/ /g, ' ').trim();
+            if (!latex) continue;
+            found.push({
+                start: from + m.index,
+                end: from + m.index + m[0].length,
+                original: m[0],
+                latex,
+                source: 'latex',
+                display: m[1] !== undefined || m[2] !== undefined
+            });
+        }
+    };
+    let t;
+    while ((t = tokens.exec(html))) {
+        scanText(last, t.index);
+        last = t.index + t[0].length;
+        const name = (t[1] || '').toLowerCase();
+        const closing = t[0][1] === '/';
+        if (!name) continue;
+        if (skipDepth) {
+            if (name === skipTag) skipDepth += closing ? -1 : (t[0].endsWith('/>') ? 0 : 1);
+            if (!skipDepth && skipTag === 'math' && mathStart >= 0) {
+                const original = html.slice(mathStart, last);
+                found.push({
+                    start: mathStart,
+                    end: last,
+                    original,
+                    mathml: original,
+                    latex: mathmlTexAnnotation(original),
+                    source: 'mathml',
+                    display: /\bdisplay\s*=\s*["']?block/i.test(mathOpen)
+                });
+                mathStart = -1;
+            }
+            continue;
+        }
+        if (PAGE_SKIP_TAGS.has(name) && !closing && !t[0].endsWith('/>')) {
+            skipDepth = 1;
+            skipTag = name;
+            if (name === 'math') {
+                mathStart = t.index;
+                mathOpen = t[0];
+            }
+            continue;
+        }
+        if (name === 'img' && !closing) {
+            const mathml = mathTypeImageMathml(t[0]);
+            if (mathml) {
+                found.push({ start: t.index, end: last, original: t[0], mathml, latex: mathmlTexAnnotation(mathml), source: 'mathtype-image', display: false });
+                continue;
+            }
+            const latex = canvasEquationLatex(t[0]);
+            if (latex) {
+                found.push({ start: t.index, end: last, original: t[0], latex, source: 'canvas-image', display: false });
+            }
+        }
+    }
+    scanText(last, html.length);
+    return found;
+}
+
+// Swaps each { start, end, text } (from findPageEquations, non-overlapping)
+// into the page. Everything between them is copied unchanged.
+export function replacePageEquations(html, replacements) {
+    const sorted = [...replacements].sort((a, b) => a.start - b.start);
+    let out = '';
+    let at = 0;
+    for (const r of sorted) {
+        out += html.slice(at, r.start) + r.text;
+        at = r.end;
+    }
+    return out + html.slice(at);
+}
+
+// One-line MathML for a page: the LaTeX travels along as an annotation, like
+// the Canvas page output, and display follows the source (\[ \] and $$ $$
+// are block equations; everything else stays in the line of text).
+export function wrapPageMathml(presentation, latex, display) {
+    const annotation = `<annotation encoding="application/x-tex">${escapeXmlText(latex)}</annotation>`;
+    return `<math xmlns="http://www.w3.org/1998/Math/MathML" display="${display ? 'block' : 'inline'}"><semantics>${presentation.trim()}${annotation}</semantics></math>`;
 }

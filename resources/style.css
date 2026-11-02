@@ -1246,6 +1246,167 @@ math-field::part(menu-toggle){
 }
 
 /* ------------------------------------------------------------------
+   Convert a whole page (whole-page.html)
+   ------------------------------------------------------------------ */
+.page-steps{
+    display: grid;
+    gap: 24px;
+    max-width: 960px;
+}
+
+.page-steps .card[hidden]{
+    display: none;
+}
+
+.field-label{
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.page-input{
+    width: 100%;
+    min-height: 12em;
+    font-family: var(--mono);
+    font-size: .95rem;
+    padding: 10px 12px;
+    border: 2px solid var(--control-border);
+    border-radius: 10px;
+    background-color: var(--panel-bg);
+    color: var(--fg);
+    resize: vertical;
+    margin-bottom: 8px;
+}
+
+.page-steps .output-actions{
+    margin-top: 12px;
+}
+
+.wp-summary{
+    font-size: 1.1rem;
+    margin: 0 0 12px;
+}
+
+.eq-list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+}
+
+.eq-item{
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    padding: 14px 18px 16px;
+    min-width: 0;
+}
+
+.eq-title{
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+}
+
+.eq-source{
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.eq-preview{
+    font-size: 1.5rem;
+    overflow-x: auto;
+    padding: 6px 0;
+}
+
+.eq-reads{
+    margin: 4px 0;
+}
+
+.eq-latex{
+    margin: 4px 0 0;
+    color: var(--muted);
+    word-break: break-all;
+}
+
+.eq-item .checks{
+    margin-top: 10px;
+}
+
+.eq-actions{
+    margin: 10px 0 0;
+}
+
+.eq-actions a{
+    color: var(--blue-text);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.eq-edit{
+    margin-top: 10px;
+}
+
+.eq-edit summary{
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--blue-text);
+    padding: 10px 0;
+}
+
+.eq-edit-row{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.eq-edit-row label{
+    font-weight: 700;
+}
+
+.eq-edit-row input{
+    flex: 1 1 16em;
+    min-height: 44px;
+    font-family: var(--mono);
+    padding: 6px 10px;
+    border: 2px solid var(--control-border);
+    border-radius: 10px;
+    background-color: var(--panel-bg);
+    color: var(--fg);
+}
+
+.eq-title:focus{
+    outline: none;
+}
+
+#page-code-details{
+    margin-top: 16px;
+}
+
+#page-code-details summary{
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--blue-text);
+    padding: 10px 0;
+}
+
+.page-output{
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: var(--mono);
+    font-size: .85rem;
+    max-height: 24em;
+    overflow: auto;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    background-color: var(--bg);
+}
+
+/* ------------------------------------------------------------------
    Quick-start guide and Privacy pages
    ------------------------------------------------------------------ */
 .info{

@@ -6,3 +6,4 @@
 # Local-only: nothing at runtime uses node_modules (see "Why vendoring" in
 # PROJECT_NOTES.md); libraries are vendored into resources/vendor/.
 node_modules/
+.vercel

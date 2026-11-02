@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MathVox | Voice the Equation</title>
+    <script src="./resources/brand.js"></script>
     <script src="./resources/vendor/mathlive/mathlive.js"></script>
     <script>
         // Tell Speech Rule Engine where to load its locale/rule files from
@@ -42,8 +43,10 @@
     <header class="site-header">
         <div class="header-inner">
             <a href="./" class="brand"><img src="./resources/MathVox_logo.png" alt="MathVox home" id="logo"/></a>
+            <script>if (window.__mathVoxBrand) { var b = window.__mathVoxBrand, l = document.getElementById('logo'); l.src = b.logoSrc; l.alt = b.logoAlt; }</script>
             <nav class="site-nav" aria-label="Main">
                 <a href="./" aria-current="page">Convert</a>
+                <a href="./whole-page.html">Whole page</a>
                 <a href="./help.html">Quick-start guide</a>
                 <a href="./privacy.html">Privacy</a>
             </nav>
@@ -340,6 +343,7 @@
                 <a href="https://github.com/deramsey/MathVox">Source code (AGPL-3.0)</a>
             </nav>
             <p class="footer-note">Everything runs in your browser. Nothing is uploaded.</p>
+            <script>if (window.__mathVoxBrand) document.currentScript.previousElementSibling.textContent = window.__mathVoxBrand.footerNote;</script>
         </div>
     </footer>
     <script type="module" src="./resources/script.js"></script>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convert a whole page | MathVox</title>
+    <script src="./resources/brand.js"></script>
+    <script src="./resources/vendor/mathlive/mathlive.js"></script>
+    <script>
+        // Tell Speech Rule Engine where to load its locale/rule files from
+        // (must be set before sre.js is loaded).
+        var SREfeature = { json: './resources/vendor/speech-rule-engine/mathmaps/' };
+    </script>
+    <script src="./resources/vendor/speech-rule-engine/sre.js"></script>
+    <link rel="stylesheet" href="./resources/style.css" type="text/css"/>
+    <link rel="manifest" href="./resources/manifest.json" />
+    <link rel="icon" type="image/png" href="./resources/icons/198.png" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="./" class="brand"><img src="./resources/MathVox_logo.png" alt="MathVox home" id="logo"/></a>
+            <script>if (window.__mathVoxBrand) { var b = window.__mathVoxBrand, l = document.getElementById('logo'); l.src = b.logoSrc; l.alt = b.logoAlt; }</script>
+            <nav class="site-nav" aria-label="Main">
+                <a href="./">Convert</a>
+                <a href="./whole-page.html" aria-current="page">Whole page</a>
+                <a href="./help.html">Quick-start guide</a>
+                <a href="./privacy.html">Privacy</a>
+            </nav>
+            <div id="a11y-controls">
+                <button id="theme-toggle" class="switch" type="button" aria-pressed="false"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="switch-label">Dark mode</span><span class="switch-track" aria-hidden="true"></span></button>
+                <button id="dyslexia-toggle" class="switch" type="button" aria-pressed="false"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 19l5-14 5 14M5 14h6M14 19l3.5-9 3.5 9M15.2 16h4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="switch-label">Dyslexia font</span><span class="switch-track" aria-hidden="true"></span></button>
+            </div>
+        </div>
+    </header>
+    <main id="main" tabindex="-1">
+        <div class="page-intro">
+            <h1>Convert a whole page</h1>
+            <p>Paste a page, check its equations, then copy the page back with every equation accessible.</p>
+        </div>
+        <div class="page-steps">
+            <section class="card" aria-labelledby="wp-step1">
+                <h2 class="step" id="wp-step1"><span class="step-num" aria-hidden="true">1</span>Paste your page</h2>
+                <label for="page-input" class="field-label">Page HTML or text</label>
+                <textarea id="page-input" class="page-input" rows="10" spellcheck="false" autocomplete="off" aria-describedby="page-input-hint"></textarea>
+                <p class="hint" id="page-input-hint">From Canvas: edit the page, select the <strong>&lt;/&gt;</strong> (HTML editor) button, select all, and copy. MathVox finds Canvas equation images, MathType images, MathML already on the page, and LaTeX written as <code>$...$</code>, <code>\(...\)</code>, <code>\[...\]</code> or <code>$$...$$</code> (plain text works too). Nothing you paste is saved or sent anywhere.</p>
+                <div class="output-actions">
+                    <button id="find-equations" type="button" class="btn btn-primary">Find equations</button>
+                    <button id="clear-page" type="button" class="text-btn">Clear</button>
+                </div>
+            </section>
+
+            <section class="card" id="wp-results" aria-labelledby="wp-step2" hidden>
+                <h2 class="step" id="wp-step2" tabindex="-1"><span class="step-num" aria-hidden="true">2</span>Check the equations</h2>
+                <p id="wp-summary" class="wp-summary"></p>
+                <ol id="eq-list" class="eq-list"></ol>
+            </section>
+
+            <section class="card" id="wp-output" aria-labelledby="wp-step3" hidden>
+                <h2 class="step" id="wp-step3"><span class="step-num" aria-hidden="true">3</span>Copy the fixed page</h2>
+                <div class="output-actions">
+                    <button id="copy-page" type="button" class="btn btn-primary"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM5 15H4V4h11v1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Copy fixed page</span></button>
+                </div>
+                <div class="paste-help">
+                    <h3>Putting it back in Canvas</h3>
+                    <ol>
+                        <li>Edit the page and select the <strong>&lt;/&gt;</strong> (HTML editor) button.</li>
+                        <li>Select all, paste, switch back, and check the page before you save. Canvas keeps the old version in the page history.</li>
+                    </ol>
+                </div>
+                <details id="page-code-details">
+                    <summary>Show the fixed page&rsquo;s HTML</summary>
+                    <pre id="page-output" class="page-output"></pre>
+                </details>
+            </section>
+        </div>
+        <p id="wp-status" class="sr-only" role="status"></p>
+    </main>
+    <footer>
+        <div class="footer-inner">
+            <nav aria-label="About MathVox">
+                <a href="./help.html">Quick-start guide</a>
+                <a href="./privacy.html">Privacy</a>
+                <a href="https://github.com/deramsey/MathVox">Source code (AGPL-3.0)</a>
+            </nav>
+            <p class="footer-note">Everything runs in your browser. Nothing is uploaded.</p>
+            <script>if (window.__mathVoxBrand) document.currentScript.previousElementSibling.textContent = window.__mathVoxBrand.footerNote;</script>
+        </div>
+    </footer>
+    <script type="module" src="./resources/whole-page.js"></script>
+</body>
+</html>

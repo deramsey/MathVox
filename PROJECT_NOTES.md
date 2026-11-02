@@ -58,7 +58,7 @@ would likely need its own interface rather than another output format.
 - `resources/vendor/` -- **self-hosted copies of every third-party library's
   built files** (see "Why vendoring" below). The single most important
   architectural fact.
-- `tests/pure-logic.test.mjs` -- `npm test` (91 tests, October 5, 2026).
+- `tests/pure-logic.test.mjs` -- `npm test` (99 tests, October 9, 2026).
   `tests/braille-report.mjs` -- `npm run braille-report`. `tests/fixtures/` --
   MathCAT's Nemeth suite (+ its MIT license) and the 315-expression LaTeX
   corpus. See "Testing and QA".
@@ -133,6 +133,88 @@ Three numbered steps in white cards: **1 Enter your equation** (left) and
 - script.js keeps the old `formatSelect` / `speechStyleSelect` interface via
   `radioGroup()` adapters, so the output logic is unchanged.
 
+## Whole-page conversion (October 7, 2026)
+
+`whole-page.html` + `resources/whole-page.js` ("Whole page" in the nav).
+Paste a Canvas page's HTML or text; `findPageEquations` (pure-logic.js)
+finds Canvas equation images (LaTeX from `data-equation-content`, else the
+double-encoded `/equation_images/` src, else the alt text) and LaTeX between
+`\[ \]`, `$$ $$` (block) and `\( \)`, `$ $` (inline, Pandoc rules so
+"$5 and $10" isn't math), outside tags and never inside math, code, pre,
+script, style, textarea, kbd or samp. Each equation runs the Canvas page
+pipeline (rewrite, MathLive, cleanup, conversion checks plus brace and
+MathLive parse checks, meanings) and is listed with a rendering, its reading,
+checks, a "Say what it means" picker and an inline LaTeX editor.
+`replacePageEquations` swaps in `wrapPageMathml` output (inline or block,
+LaTeX annotation); anything that didn't convert is left as it was.
+Nothing is saved, not even locally.
+
+**Existing MathML and MathType images (October 9, 2026).** `findPageEquations`
+also returns `<math>` elements (source `mathml`, with `display` and any
+`application/x-tex` annotation via `mathmlTexAnnotation`) and MathType/Wiris
+images (source `mathtype-image`: class `Wirisformula` or a `data-mathml`
+attribute, decoded from Wiris "safe XML" by `decodeWirisMathml`). Existing
+MathML is checked, not converted: `cleanUpMathLiveMathml` (each fix targets
+one pattern, so other tools' MathML only changes where it appears) plus
+`joinSpelledFunctionNames` (`<mi>s</mi><mi>i</mi><mi>n</mi>` becomes
+`<mi>sin</mi>` + U+2061; used only here, MathLive never writes it) and the
+meanings audit. If nothing changed and no meaning was chosen, the original
+markup goes back byte for byte ("Already accessible"). MathType images are
+replaced by their cleaned MathML. MathML with a LaTeX annotation gets the
+LaTeX editor; editing it re-converts from LaTeX. The native MathML preview
+uses a sanitized copy (MathML elements and a short attribute list only).
+
+## NCCCS/VLC custom-branded instance (November 2026)
+
+Per the Wake Technical Community College Scope of Work (contract period August
+10, 2026 -- April 30, 2027; deliverable due December 30, 2026; oversight by
+Darrin Evans, VLC Professional Development Center), MathVox is to be delivered
+as a custom-branded, separately-licensed instance for the NC Community College
+System's Virtual Learning Community. Its required feature list (web-based
+visual editor + virtual keyboard, the six formats, read-aloud, dark mode,
+dyslexia font, keyboard/screen-reader support, WCAG 2.2 AA) was already met by
+the existing app; what hadn't been built was the branded-instance delivery
+itself.
+
+**Runtime branding** (`resources/brand.js`, a classic script loaded in
+`<head>` on every page before the body, so the swap happens before first
+paint): picks a brand by hostname (`BRANDS.vlc.hosts`, still a placeholder --
+**needs the real NCCCS/VLC domain once assigned**) or `?brand=vlc` for testing,
+then sets `document.documentElement.dataset.brand`, rewrites `document.title`,
+and (via a small inline `<script>` right after the logo `<img>` and the
+`.footer-note` paragraph on each page, so there's no flash of the wrong logo)
+swaps the header logo and footer attribution line. One deployment can serve
+both the public site and the VLC instance this way -- no second codebase, no
+build step, consistent with "vanilla, no bundler". `resources/brand/
+vlc-logo.png` is the NCCCS/VLC logo (extracted from the Scope of Work doc;
+background made transparent for the dark header). No color-scheme changes
+were needed -- MathVox's existing accent blue (`--blue: #235678`) already
+reads as compatible with the VLC logo's blue.
+
+**Deployed (November 2026):** a second Vercel project, `mathvox-vlc` (same
+Vercel account/scope, `deramseys-projects`), deployed from this working tree
+via the Vercel CLI -- separate from and not affecting the live
+`math-vox.vercel.app` project. Live at **https://mathvox-vlc.vercel.app**,
+already showing VLC branding by default (its hostname is in
+`BRANDS.vlc.hosts`), good for Darrin Evans to review now. `mathvox-vlc` is now also connected to the `deramsey/MathVox` GitHub repo
+(`vercel git connect`), same as the main project, so once this branch's work
+is committed and pushed to `master`, every push auto-deploys **both**
+`math-vox.vercel.app` and `mathvox-vlc.vercel.app` from the same commit --
+one codebase, two live sites. Until then, `mathvox-vlc.vercel.app` stays on
+the CLI snapshot deployed above; re-run `vercel deploy --prod` for another
+manual snapshot if needed before committing.
+
+**Open, needs Derek:**
+- The actual NCCCS/VLC domain, if/when NCCCS wants one instead of (or as an
+  alias for) `mathvox-vlc.vercel.app` -- add it to `BRANDS.vlc.hosts` and
+  attach it in the Vercel dashboard.
+- ~~Licensing conflict~~ -- resolved (Derek, November 2026): NCCCS/VLC isn't
+  asking for exclusive rights to the code, just a license to use the
+  application as delivered. That's compatible with keeping the repo AGPL-3.0
+  (source stays public; the handwriting feature can stay in).
+- The real screen-reader (NVDA/JAWS) pass, already open in the backlog below,
+  is now closer to a contractual requirement given the Dec 30 delivery date.
+
 ## Current features
 
 - **Input:** MathLive `<math-field>` visual editor (visible label "Enter or
@@ -169,7 +251,7 @@ Three numbered steps in white cards: **1 Enter your equation** (left) and
     text; JAWS/NVDA can explore it. `intent`/`arg` stripped
     (`stripAttributesForWord`), MathLive's `<mo>sin</mo>` rewritten to
     `<mi>sin</mi><mo>U+2061</mo>` (`markFunctionNamesForWord`); function
-    choices kept. **Not yet tried in real Word** (Windows, Mac, Word on the web).
+    choices kept. Tested by Derek in Word (October 6, 2026): pastes as an editable equation.
   - Portable SVG **size and colors** (large print): Image size 100-400%
     (100% matches 12 pt text, 150% = 18 pt) and six color schemes, all at
     least 7:1 (black/no background default, black on white, white on black,
@@ -295,7 +377,7 @@ tag — a v5 release candidate, not yet a final release; worth checking back on)
 
 ## Testing and QA
 
-- **`npm test`** (`node --test`): 91 unit tests on `pure-logic.js`, built with
+- **`npm test`** (`node --test`): 99 unit tests on `pure-logic.js`, built with
   `@xmldom/xmldom` trees shaped like real MathLive output; several run the real
   SRE from `node_modules` to lock in reading/braille fixes. Also checks that
   `script.js` and `pure-logic.js` parse as ES modules. No CI -- tests run only
