@@ -62,6 +62,7 @@
                 <div class="output-actions">
                     <button id="copy-page" type="button" class="btn btn-primary"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM5 15H4V4h11v1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Copy fixed page</span></button>
                 </div>
+                <p id="wp-copy-feedback" class="hint" role="status"></p>
                 <div class="paste-help">
                     <h3>Putting it back in Canvas</h3>
                     <ol>
@@ -71,7 +72,7 @@
                 </div>
                 <details id="page-code-details">
                     <summary>Show the fixed page&rsquo;s HTML</summary>
-                    <pre id="page-output" class="page-output"></pre>
+                    <textarea id="page-output" class="page-output" aria-label="Fixed page HTML" rows="8" readonly spellcheck="false"></textarea>
                 </details>
             </section>
         </div>

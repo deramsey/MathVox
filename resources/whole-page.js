@@ -44,6 +44,8 @@ const listEl = document.querySelector('#eq-list');
 const outputEl = document.querySelector('#wp-output');
 const pageOutputEl = document.querySelector('#page-output');
 const copyBtn = document.querySelector('#copy-page');
+const copyFeedback = document.querySelector('#wp-copy-feedback');
+const codeDetails = document.querySelector('#page-code-details');
 const statusEl = document.querySelector('#wp-status');
 
 let pageHtml = '';
@@ -199,6 +201,7 @@ function speak(presentation) {
 
 // ---- Output ---------------------------------------------------------------------
 function buildOutput() {
+    copyFeedback.textContent = '';
     const replacements = equations.filter(isUsable).map((eq) => ({
         start: eq.start,
         end: eq.end,
@@ -301,7 +304,7 @@ function renderPreview(eq, preview) {
     else preview.textContent = '(MathML)';
 }
 
-async function renderEquation(eq, index) {
+function renderEquation(eq, index) {
     const li = eq.el || document.createElement('li');
     li.className = 'eq-item';
     li.textContent = '';
@@ -387,12 +390,15 @@ async function renderEquation(eq, index) {
     }
 
     if (isUsable(eq)) {
-        try {
-            const spoken = await speak(eq.mode === 'latex' ? r.presentation : r.speechSource);
-            reads.textContent = spoken ? `Reads as: ${spoken}` : '';
-        } catch (err) {
-            reads.textContent = '';
-        }
+        const source = eq.mode === 'latex' ? r.presentation : r.speechSource;
+        // Speech can load after the review controls. Keep focus and copied
+        // HTML in sync with the edit while the reading is generated.
+        Promise.resolve()
+            .then(() => speak(source))
+            .then((spoken) => {
+                if (spoken) reads.textContent = `Reads as: ${spoken}`;
+            })
+            .catch(() => {});
     }
     return li;
 }
@@ -419,14 +425,14 @@ function renderLatexEditor(eq, index, open) {
     apply.type = 'button';
     apply.className = 'btn';
     apply.textContent = 'Update equation';
-    const update = async () => {
+    const update = () => {
         const latex = field.value.trim();
         if (!latex || latex === eq.latex) return;
         eq.latex = latex;
         eq.mode = 'latex';
         eq.choices = {};
         convert(eq);
-        await renderEquation(eq, index);
+        renderEquation(eq, index);
         buildOutput();
         const title = document.getElementById(`eq-${index}-title`);
         if (title) {
@@ -489,11 +495,11 @@ function renderPicker(eq, index) {
             select.append(opt);
         }
         select.value = resolveIntentChoices([occ], eq.choices)[occ.key] || '';
-        select.addEventListener('change', async () => {
+        select.addEventListener('change', () => {
             // Any answer, including "not specified", counts as checked.
             eq.choices[occ.key] = select.value;
             convert(eq);
-            await renderEquation(eq, index);
+            renderEquation(eq, index);
             buildOutput();
             const again = document.getElementById(id);
             if (again) again.focus();
@@ -506,7 +512,9 @@ function renderPicker(eq, index) {
 }
 
 // ---- Wiring ---------------------------------------------------------------------
-async function findEquations() {
+function findEquations() {
+    outputEl.hidden = true;
+    copyFeedback.textContent = '';
     pageHtml = input.value;
     equations = findPageEquations(pageHtml).map((eq) => ({
         ...eq,
@@ -516,7 +524,6 @@ async function findEquations() {
     listEl.textContent = '';
     resultsEl.hidden = false;
     if (!equations.length) {
-        outputEl.hidden = true;
         summaryEl.textContent = pageHtml.trim()
             ? 'No equations found. MathVox looks for MathML, Canvas and MathType equation images, and LaTeX between $...$, \\(...\\), \\[...\\] or $$...$$.'
             : 'Paste a page first.';
@@ -524,14 +531,13 @@ async function findEquations() {
         announce(summaryEl.textContent);
         return;
     }
-    summaryEl.textContent = `Checking ${equations.length} equation${equations.length === 1 ? '' : 's'}…`;
-    resultsHeading.focus();
     for (const [i, eq] of equations.entries()) {
         convert(eq);
-        listEl.append(await renderEquation(eq, i));
+        listEl.append(renderEquation(eq, i));
     }
     buildOutput();
     outputEl.hidden = false;
+    resultsHeading.focus();
     announce(summaryEl.textContent);
 }
 
@@ -549,20 +555,24 @@ clearBtn.addEventListener('click', () => {
     listEl.textContent = '';
     resultsEl.hidden = true;
     outputEl.hidden = true;
+    copyFeedback.textContent = '';
     input.focus();
     announce('Cleared.');
 });
 
 copyBtn.addEventListener('click', async () => {
-    const label = copyBtn.querySelector('span');
+    const currentEquations = equations;
+    const { ready } = counts();
+    const html = pageOutputEl.textContent;
+    copyFeedback.textContent = '';
     try {
-        await navigator.clipboard.writeText(pageOutputEl.textContent);
+        await navigator.clipboard.writeText(html);
     } catch (err) {
-        announce('Couldn’t copy the page. Your browser may have blocked clipboard access.');
+        if (currentEquations !== equations || html !== pageOutputEl.textContent) return;
+        codeDetails.open = true;
+        copyFeedback.textContent = 'Couldn’t copy the page. Select and copy the HTML shown below.';
         return;
     }
-    const c = counts();
-    announce(`Copied the fixed page with ${c.ready} accessible equation${c.ready === 1 ? '' : 's'}.`);
-    label.textContent = 'Copied';
-    setTimeout(() => { label.textContent = 'Copy fixed page'; }, 1500);
+    if (currentEquations !== equations || html !== pageOutputEl.textContent) return;
+    copyFeedback.textContent = `Copied the fixed page with ${ready} accessible equation${ready === 1 ? '' : 's'}.`;
 });

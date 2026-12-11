@@ -63,6 +63,22 @@ html.theme-dark{
     --error-text: #ff8a80;
 }
 
+/* MathLive's on-screen keyboard follows the OS color scheme (not the site's
+   Dark mode switch). Its default blue labels (#0b5c9c) were 2.3-4.0:1 on it,
+   so use a dark blue on the light keyboard and a light blue on the dark one
+   (both 7:1 or better, WCAG 1.4.3). */
+:root{
+    --keyboard-accent-color: #1d4c6b;
+    --keycap-shift-color: #1d4c6b;
+}
+
+@media (prefers-color-scheme: dark){
+    :root{
+        --keyboard-accent-color: #9ccfee;
+        --keycap-shift-color: #9ccfee;
+    }
+}
+
 html, body{
     margin: 0;
     padding: 0;
@@ -118,7 +134,7 @@ button, input, select, textarea{
     outline-offset: 2px;
 }
 
-main:focus{
+main:focus:not(:focus-visible){
     outline: none;
 }
 
@@ -415,6 +431,12 @@ kbd{
     padding: 10px 24px;
 }
 
+/* Dark mode: the fill alone is 2.9:1 against the card; a lighter border
+   brings the button's edge to 3:1 (WCAG 1.4.11). */
+html.theme-dark .btn-primary{
+    border-color: var(--control-border);
+}
+
 .btn-primary:hover{
     background-color: var(--blue-solid);
     text-decoration: underline;
@@ -502,6 +524,7 @@ math-field::part(menu-toggle){
 
 .tablist{
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     border-bottom: 2px solid var(--panel-border);
 }
@@ -531,7 +554,7 @@ math-field::part(menu-toggle){
 .tablist [role="tab"][aria-selected="true"]{
     color: var(--blue-text);
     background-color: var(--panel-bg);
-    border-color: var(--panel-border);
+    border-color: var(--control-border);
     box-shadow: inset 0 3px 0 var(--blue-text);
     position: relative;
 }
@@ -816,7 +839,7 @@ math-field::part(menu-toggle){
     gap: 6px;
     padding: 12px 14px;
     min-height: 92px;
-    border: 2px solid var(--panel-border);
+    border: 2px solid var(--control-border);
     border-radius: var(--radius);
     background-color: var(--panel-bg);
     cursor: pointer;
@@ -1002,6 +1025,8 @@ math-field::part(menu-toggle){
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .svg-option label{
@@ -1098,7 +1123,7 @@ math-field::part(menu-toggle){
     margin: 0 0 4px;
 }
 
-#readings-compare h3:focus{
+#readings-compare h3:focus:not(:focus-visible){
     outline: none;
 }
 
@@ -1377,7 +1402,7 @@ math-field::part(menu-toggle){
     color: var(--fg);
 }
 
-.eq-title:focus{
+.eq-title:focus:not(:focus-visible){
     outline: none;
 }
 
@@ -1393,8 +1418,10 @@ math-field::part(menu-toggle){
 }
 
 .page-output{
+    display: block;
+    width: 100%;
     white-space: pre-wrap;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     font-family: var(--mono);
     font-size: .85rem;
     max-height: 24em;
@@ -1404,6 +1431,8 @@ math-field::part(menu-toggle){
     border: 1px solid var(--panel-border);
     border-radius: 10px;
     background-color: var(--bg);
+    color: var(--fg);
+    resize: vertical;
 }
 
 /* ------------------------------------------------------------------
@@ -1603,20 +1632,16 @@ html.dyslexia-font, html.dyslexia-font *{
         height: 34px;
     }
 
-    /* Switch labels move to screen-reader-only; the buttons keep their
-       names and stay 44px. */
+    /* Switch labels stay visible (an icon alone is ambiguous, especially
+       "Aa" for the dyslexia font); smaller text and padding keep the two
+       switches inside the header. */
     .switch{
         padding: 6px 10px;
+        gap: 6px;
     }
 
     .switch-label{
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
+        font-size: .85rem;
     }
 
     .site-nav{
@@ -1671,5 +1696,18 @@ html.dyslexia-font, html.dyslexia-font *{
 
     .footer-note{
         margin-left: 0;
+    }
+}
+
+/* Very narrow phones (320px): Type / LaTeX / Draw would run 8px past the
+   card and make the page scroll sideways (WCAG 1.4.10 Reflow). */
+@media (max-width: 360px){
+    .tablist [role="tab"]{
+        padding: 8px 8px;
+        gap: 6px;
+    }
+
+    .segmented span{
+        padding-inline: 8px;
     }
 }
