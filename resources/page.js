@@ -15,13 +15,13 @@ const dyslexiaToggle = document.querySelector('#dyslexia-toggle');
 
 function setTheme(dark, save) {
     document.documentElement.classList.toggle('theme-dark', dark);
-    themeToggle.setAttribute('aria-pressed', String(dark));
+    themeToggle.setAttribute('aria-checked', String(dark));
     if (save) storageSet('mathvox-theme', dark ? 'dark' : 'light');
 }
 
 function setDyslexiaFont(on, save) {
     document.documentElement.classList.toggle('dyslexia-font', on);
-    dyslexiaToggle.setAttribute('aria-pressed', String(on));
+    dyslexiaToggle.setAttribute('aria-checked', String(on));
     if (save) storageSet('mathvox-dyslexia-font', on ? 'on' : 'off');
 }
 

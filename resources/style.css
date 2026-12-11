@@ -214,7 +214,7 @@ footer :focus-visible{
     gap: 8px;
 }
 
-/* Dark mode / Dyslexia font: toggle buttons (aria-pressed) drawn as
+/* Dark mode / Dyslexia font: role="switch" buttons (aria-checked) drawn as
    switches. The label stays the same in both states. */
 .switch{
     display: inline-flex;
@@ -251,11 +251,11 @@ footer :focus-visible{
     transition: transform .15s;
 }
 
-.switch[aria-pressed="true"] .switch-track{
+.switch[aria-checked="true"] .switch-track{
     background: #fff;
 }
 
-.switch[aria-pressed="true"] .switch-track::after{
+.switch[aria-checked="true"] .switch-track::after{
     background: var(--header-bg);
     transform: translateX(16px);
 }
@@ -510,11 +510,12 @@ math-field:focus-within{
     outline-offset: 2px;
 }
 
+/* The native Math keyboard and Equation options buttons above the field
+   replace MathLive's internal pointer-only toggles, which aren't
+   keyboard-focusable and would otherwise duplicate those controls. */
 math-field::part(virtual-keyboard-toggle),
 math-field::part(menu-toggle){
-    color: var(--blue-text);
-    min-width: 44px;
-    min-height: 44px;
+    display: none;
 }
 
 /* Ways to enter the equation (ARIA tabs) */
@@ -1541,19 +1542,19 @@ html.dyslexia-font, html.dyslexia-font *{
         border-color: ButtonText;
     }
 
-    .switch[aria-pressed="true"]{
+    .switch[aria-checked="true"]{
         forced-color-adjust: none;
         background-color: Highlight;
         color: HighlightText;
         border-color: HighlightText;
     }
 
-    .switch[aria-pressed="true"] .switch-track{
+    .switch[aria-checked="true"] .switch-track{
         background: HighlightText;
         border-color: HighlightText;
     }
 
-    .switch[aria-pressed="true"] .switch-track::after{
+    .switch[aria-checked="true"] .switch-track::after{
         background: Highlight;
     }
 

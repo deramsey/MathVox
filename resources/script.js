@@ -86,8 +86,15 @@ function labelMathfieldInput() {
     // The textbox already conveys the equation in reading order. Its visual
     // sibling otherwise exposes individual glyphs a second time.
     mf.shadowRoot.querySelector('[part="content"]')?.setAttribute('aria-hidden', 'true');
+    // The native Math keyboard and Equation options buttons above the field
+    // replace MathLive's internal shadow toggles (hidden via ::part() in
+    // style.css). Also remove them from the accessibility tree so they never
+    // expose unnamed role="button" elements.
     for (const part of ['virtual-keyboard-toggle', 'menu-toggle']) {
-        mf.shadowRoot.querySelector(`[part="${part}"] svg`)?.setAttribute('aria-hidden', 'true');
+        const toggle = mf.shadowRoot.querySelector(`[part="${part}"]`);
+        if (!toggle) continue;
+        toggle.setAttribute('aria-hidden', 'true');
+        toggle.removeAttribute('role');
     }
 }
 
@@ -1551,16 +1558,16 @@ function downloadSvgFile() {
 
 function setTheme(dark) {
     document.documentElement.classList.toggle('theme-dark', dark);
-    themeToggle.setAttribute('aria-pressed', String(dark));
-    // The name stays "Dark Mode" in both states: with aria-pressed, a name
-    // that flipped to "Light Mode" was announced as "Light Mode, toggle
-    // button, pressed" while dark mode was on -- the opposite of the truth.
+    themeToggle.setAttribute('aria-checked', String(dark));
+    // The name stays "Dark mode" in both states: with role="switch" and
+    // aria-checked, a name that flipped to "Light mode" would announce as
+    // "Light mode, switch, on" while dark mode is active.
     storageSet('mathvox-theme', dark ? 'dark' : 'light');
 }
 
 function setDyslexiaFont(on) {
     document.documentElement.classList.toggle('dyslexia-font', on);
-    dyslexiaToggle.setAttribute('aria-pressed', String(on));
+    dyslexiaToggle.setAttribute('aria-checked', String(on));
     storageSet('mathvox-dyslexia-font', on ? 'on' : 'off');
 }
 
