@@ -414,7 +414,11 @@ function renderLatexEditor(eq, index, open) {
     const id = `eq-${index}-latex`;
     const label = document.createElement('label');
     label.htmlFor = id;
-    label.textContent = 'LaTeX';
+    label.append('LaTeX');
+    const labelSuffix = document.createElement('span');
+    labelSuffix.className = 'sr-only';
+    labelSuffix.textContent = ` for equation ${index + 1}`;
+    label.append(labelSuffix);
     const field = document.createElement('input');
     field.type = 'text';
     field.id = id;
@@ -424,7 +428,11 @@ function renderLatexEditor(eq, index, open) {
     const apply = document.createElement('button');
     apply.type = 'button';
     apply.className = 'btn';
-    apply.textContent = 'Update equation';
+    apply.append('Update equation');
+    const buttonSuffix = document.createElement('span');
+    buttonSuffix.className = 'sr-only';
+    buttonSuffix.textContent = ` ${index + 1}`;
+    apply.append(buttonSuffix);
     const update = () => {
         const latex = field.value.trim();
         if (!latex || latex === eq.latex) return;

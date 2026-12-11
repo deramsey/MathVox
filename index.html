@@ -69,22 +69,19 @@
                 <h2 class="step" id="step1-heading"><span class="step-num" aria-hidden="true">1</span>Enter your equation</h2>
                 <div class="field-head">
                     <label for="formula" id="formula-label">Your equation</label>
-                    <div class="field-actions">
+                    <div class="field-actions output-actions">
                         <!-- Clears the equation, the LaTeX box and any "Say what it
                              means" choices; keeps the format, reading style and
                              display settings. Undo Clear appears after a clear and
                              goes away once the equation is edited again. -->
                         <button id="clear" type="button" class="text-btn"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clear</span></button>
                         <button id="undo-clear" type="button" class="text-btn" hidden>Undo Clear</button>
+                        <button id="math-keyboard" type="button" class="btn" aria-expanded="false">Math keyboard</button>
+                        <button id="equation-options" type="button" class="btn" aria-haspopup="menu" aria-expanded="false">Equation options</button>
                     </div>
                 </div>
-                <!-- aria-label as well as the <label>: <math-field> isn't a native
-                     form control, so label-for doesn't give it (or the editable
-                     element inside its shadow DOM) an accessible name. Keep the
-                     aria-label's wording the same as the visible label so voice
-                     control users can say what they see (WCAG 2.5.3). Clicking
-                     the label focuses the field via script.js. -->
-                <math-field id="formula" aria-label="Your equation"></math-field>
+                <!-- script.js names and focuses MathLive's editable textbox. -->
+                <math-field id="formula"></math-field>
 
                 <!-- Ways to enter the equation: ARIA tabs (setupInputTabs() in
                      script.js). The field above stays visible whichever is chosen;
@@ -100,10 +97,11 @@
                         <details id="kbd-help">
                             <summary>All keyboard shortcuts</summary>
                             <div class="kbd-help-body">
-                    <p>Every action in the field works from the keyboard, including the on-screen math keyboard and the options menu:</p>
+                    <p>Use these shortcuts in the equation field:</p>
                     <ul>
-                        <li><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> (<kbd>Shift</kbd>+<kbd>Option</kbd>+<kbd>Space</kbd> on Mac) &mdash; show or hide the on-screen math keyboard</li>
-                        <li><kbd>Alt</kbd>+<kbd>Space</kbd> (<kbd>Option</kbd>+<kbd>Space</kbd> on Mac) &mdash; open the field's options menu</li>
+                        <li>Tab to <strong>Math keyboard</strong> or <strong>Equation options</strong> and press <kbd>Enter</kbd> or <kbd>Space</kbd>. Use arrow keys to navigate the options menu.</li>
+                        <li><kbd>Esc</kbd> closes the options menu or on-screen math keyboard and returns focus to the equation field.</li>
+                        <li><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> (<kbd>Shift</kbd>+<kbd>Option</kbd>+<kbd>Space</kbd> on Mac) &mdash; toggle the on-screen math keyboard for mouse or touch. To enter symbols with a physical keyboard, type directly in the field or use the LaTeX tab.</li>
                         <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> &mdash; jump to the next/previous placeholder (e.g. into or out of a fraction)</li>
                         <li>Arrow keys &mdash; move through the expression; <kbd>Space</kbd> moves out of a group (like out of an exponent)</li>
                         <li><kbd>/</kbd> for a fraction, <kbd>^</kbd> for an exponent, <kbd>_</kbd> for a subscript, or type a backslash (<kbd>\</kbd>) to enter raw LaTeX at the cursor</li>
@@ -329,7 +327,7 @@
                  full output either way. -->
             <details id="code-details" open>
                 <summary id="code-summary">Show the code</summary>
-                <div id="text-cont">Enter an equation in step 1 to see it here.</div>
+                <div id="text-cont" tabindex="0" role="region" aria-label="Generated equation code">Enter an equation in step 1 to see it here.</div>
             </details>
                 </section>
             </section>

@@ -69,8 +69,9 @@ const mf = document.querySelector('#formula');
 // audit fix it could even come out as Braille dots). The observer below puts
 // back ours: the visible label first (WCAG 2.5.3), then the same cleaned-up
 // reading the Description shows, in the chosen style --
-// "Enter or edit the equation visually: x squared plus the absolute value of y".
-const FIELD_LABEL = mf.getAttribute('aria-label') || 'Enter or edit the equation visually';
+// "Your equation: x squared plus the absolute value of y".
+const formulaLabel = document.querySelector('#formula-label');
+const FIELD_LABEL = formulaLabel.textContent.trim();
 let fieldName = FIELD_LABEL;
 let fieldSink = null;
 
@@ -82,6 +83,12 @@ function labelMathfieldInput() {
     };
     keepName();
     new MutationObserver(keepName).observe(fieldSink, { attributes: true, attributeFilter: ['aria-label'] });
+    // The textbox already conveys the equation in reading order. Its visual
+    // sibling otherwise exposes individual glyphs a second time.
+    mf.shadowRoot.querySelector('[part="content"]')?.setAttribute('aria-hidden', 'true');
+    for (const part of ['virtual-keyboard-toggle', 'menu-toggle']) {
+        mf.shadowRoot.querySelector(`[part="${part}"] svg`)?.setAttribute('aria-hidden', 'true');
+    }
 }
 
 // Called from updateOutput(), which runs after every change to the
@@ -110,7 +117,69 @@ async function refreshFieldName() {
 labelMathfieldInput();
 // <label for> only focuses native form controls, so clicking the visible
 // "Your equation" label would otherwise do nothing.
-document.querySelector('#formula-label').addEventListener('click', () => mf.focus());
+formulaLabel.addEventListener('click', () => mf.focus());
+
+function setupEquationTools() {
+    const keyboard = window.mathVirtualKeyboard;
+    const keyboardButton = document.querySelector('#math-keyboard');
+    const optionsButton = document.querySelector('#equation-options');
+    const menuContainer = mf.shadowRoot.querySelector('[part="container"]');
+    const getMenu = () => menuContainer.querySelector('menu[role="menu"]');
+    const syncKeyboard = () => keyboardButton.setAttribute('aria-expanded', String(keyboard.visible));
+    const syncMenu = () => optionsButton.setAttribute('aria-expanded', String(Boolean(getMenu())));
+
+    keyboard.addEventListener('virtual-keyboard-toggle', syncKeyboard);
+    syncKeyboard();
+    // MathLive mounts and removes the menu on opening, selection and dismissal.
+    new MutationObserver(syncMenu).observe(menuContainer, { childList: true, subtree: true });
+    // A pending virtual-keyboard or editor update can refocus the textbox
+    // after the menu opens. Keep focus in the menu until it dismisses.
+    mf.shadowRoot.addEventListener('focusin', (event) => {
+        if (event.target === fieldSink) getMenu()?.focus({ preventScroll: true });
+    });
+
+    keyboardButton.addEventListener('click', () => {
+        const wasOpen = keyboard.visible;
+        mf.focus();
+        if (wasOpen) keyboard.hide();
+        else keyboard.show();
+    });
+    optionsButton.addEventListener('click', () => {
+        const menu = getMenu();
+        if (menu) {
+            dismissMenu(menu);
+            return;
+        }
+        keyboard.hide();
+        const bounds = optionsButton.getBoundingClientRect();
+        // MathLive initializes the menu lazily on the first menuItems read.
+        // Open it directly so an editor command doesn't reclaim menu focus.
+        void mf.menuItems;
+        mf.showMenu({
+            location: { x: bounds.left, y: bounds.bottom }
+        });
+    });
+
+    function dismissMenu(menu) {
+        // Forward Escape to MathLive's menu even if it has lost focus.
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        // MathLive can still consider the editor focused after restoring
+        // focus to the launcher. Focus its actual textbox explicitly.
+        fieldSink.focus();
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const menu = getMenu();
+        if (!menu && !keyboard.visible) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (menu) dismissMenu(menu);
+        else mf.focus();
+        keyboard.hide();
+    }, { capture: true });
+}
+setupEquationTools();
 // The output format and the reading style are radio groups in the
 // redesigned page (destination tiles; a ClearSpeak/MathSpeak switch). These
 // small adapters keep the old <select>-style interface (.value, a 'change'
@@ -137,6 +206,11 @@ const formatSelect = radioGroup(document.querySelector('#format-group'), 'format
     // A saved or linked "other math tool" format opens its section, so the
     // chosen tile is visible.
     if (otherFormatsEl.querySelector(`input[value="${v}"]`)) otherFormatsEl.open = true;
+});
+otherFormatsEl.addEventListener('toggle', () => {
+    if (!otherFormatsEl.open && otherFormatsEl.querySelector('input:checked')) {
+        otherFormatsEl.open = true;
+    }
 });
 const speechStyleSelect = radioGroup(document.querySelector('#speech-style'), 'speech-style');
 const formatNameEl = document.querySelector('#format-name');
@@ -444,7 +518,6 @@ function renderIntentPicker(occurrences, suggestions = {}) {
 
     const status = document.createElement('p');
     status.className = 'hint intent-status';
-    status.setAttribute('aria-live', 'polite');
 
     pickable.forEach((occ, idx) => {
         const id = `intent-choice-${idx}`;
@@ -500,17 +573,19 @@ function renderIntentPicker(occurrences, suggestions = {}) {
             if (isFn) {
                 // This answer can add or remove other questions ("u(x, y)"),
                 // so rebuild the panel, then put focus back on this select
-                // and repeat the confirmation in the new live region.
+                // and confirm the change through the persistent live region.
                 updateOutput().then(() => {
                     const again = Array.from(mathmlNotesEl.querySelectorAll('select')).find((s) => s.dataset.key === occ.key);
                     if (again) again.focus();
                     const st = mathmlNotesEl.querySelector('.intent-status');
                     if (st) st.textContent = message;
+                    announce(message);
                 });
                 return;
             }
             status.textContent = message;
             refreshMathmlText();
+            announce(message);
         });
 
         row.append(label, select);
@@ -1134,7 +1209,11 @@ async function speakEquation() {
 // (Convert is the explicit, predictable moment their edits get applied).
 function syncLatexInputFromField() {
     if (document.activeElement === latexInput) return;
-    latexInput.value = mf.getValue('latex');
+    const latex = mf.getValue('latex');
+    if (latexInput.value !== latex) {
+        latexInput.value = latex;
+        setLatexError('');
+    }
     autoGrowLatexInput();
 }
 
@@ -1143,6 +1222,13 @@ function syncLatexInputFromField() {
 function autoGrowLatexInput() {
     latexInput.style.height = 'auto';
     latexInput.style.height = `${latexInput.scrollHeight}px`;
+}
+
+function setLatexError(message) {
+    if (message) latexInput.setAttribute('aria-invalid', 'true');
+    else latexInput.removeAttribute('aria-invalid');
+    latexInput.setAttribute('aria-describedby', message ? 'latex-hint latex-error' : 'latex-hint');
+    latexErrorEl.textContent = message;
 }
 
 function reportLatexErrors(rawLatex) {
@@ -1161,11 +1247,11 @@ function reportLatexErrors(rawLatex) {
         messages.push(`it looks like ${extra} extra closing brace${extra === 1 ? '' : 's'} (}) ${extra === 1 ? 'is' : 'are'} present without a matching opening brace`);
     }
 
-    if (!messages.length) {
-        latexErrorEl.textContent = '';
-        return;
-    }
-    latexErrorEl.textContent = `Heads up: ${messages.join(', and ')}. It was applied as best MathLive could interpret it — double-check the equation field above.`;
+    const message = messages.length
+        ? `Heads up: ${messages.join(', and ')}. It was applied as best MathLive could interpret it — double-check the equation field above.`
+        : '';
+    setLatexError(message);
+    return Boolean(message);
 }
 
 // Push the text box's content into the math-field. This is the primary way
@@ -1175,9 +1261,9 @@ function reportLatexErrors(rawLatex) {
 function convertLatex() {
     const rawLatex = latexInput.value;
     mf.setValue(rawLatex);
-    reportLatexErrors(rawLatex);
+    const invalid = reportLatexErrors(rawLatex);
     updateOutput({ announce: true });
-    syncLatexInputFromField();
+    if (!invalid) syncLatexInputFromField();
     saveEquationState();
 }
 
@@ -1259,6 +1345,7 @@ function hideUndoClear() {
 function clearEquation() {
     const latex = mf.getValue('latex') || '';
     if (!latex && !latexInput.value && !Object.keys(intentChoices).length) {
+        setLatexError('');
         announce('The equation is already empty.');
         mf.focus();
         return;
@@ -1267,7 +1354,7 @@ function clearEquation() {
     mf.setValue('');
     latexInput.value = '';
     autoGrowLatexInput();
-    latexErrorEl.textContent = '';
+    setLatexError('');
     intentChoices = {};
     updateOutput();
     saveEquationState();
@@ -1275,7 +1362,7 @@ function clearEquation() {
     undoClearBtn.hidden = false;
     // Focus goes where the next equation will be typed.
     mf.focus();
-    announce('Equation cleared. Undo Clear is available below the Clear Equation button.');
+    announce('Equation cleared. Select Undo Clear beside Clear to restore it.');
 }
 
 function undoClear() {
@@ -1286,7 +1373,7 @@ function undoClear() {
     latexInput.value = latexText;
     autoGrowLatexInput();
     intentChoices = intents;
-    reportLatexErrors(latex);
+    reportLatexErrors(latexText);
     updateOutput();
     saveEquationState();
     mf.focus();
@@ -1574,6 +1661,7 @@ undoClearBtn.addEventListener('click', undoClear);
 // at that point would throw it away.
 mf.addEventListener('input', hideUndoClear);
 latexInput.addEventListener('input', hideUndoClear);
+latexInput.addEventListener('input', () => setLatexError(''));
 latexInput.addEventListener('input', autoGrowLatexInput);
 // Ctrl/Cmd+Enter converts without leaving the text box (documented in the
 // on-page keyboard help and the hint text next to the box).
@@ -1589,3 +1677,10 @@ latexInput.addEventListener('keydown', (event) => {
 restoreEquationState();
 updateOutput();
 syncLatexInputFromField();
+
+// A pasted share link can change only the fragment of the page already open.
+window.addEventListener('hashchange', () => {
+    restoreEquationState();
+    updateOutput({ announce: true });
+    syncLatexInputFromField();
+});
